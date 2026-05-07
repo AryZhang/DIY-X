@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+:root {
+  --app-bg: #F5F2ED;
+  --app-text: #222222;
+  --app-border: #222222;
+  --app-primary: #F0713B;
+  --app-secondary: #EAAAC3;
+  --app-accent: #E6DFD1;
+  --app-card-bg: #FFFFFF;
+  --app-muted: #22222299;
+}
+
+@theme {
+  --color-app-bg: var(--app-bg);
+  --color-app-text: var(--app-text);
+  --color-app-border: var(--app-border);
+  --color-app-primary: var(--app-primary);
+  --color-app-secondary: var(--app-secondary);
+  --color-app-accent: var(--app-accent);
+  --color-app-card-bg: var(--app-card-bg);
+  --color-app-muted: var(--app-muted);
+  
+  --shadow-app: 8px 8px 0px 0px var(--app-border);
+  --shadow-app-sm: 4px 4px 0px 0px var(--app-border);
+}
