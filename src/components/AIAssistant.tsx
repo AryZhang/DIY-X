@@ -7,27 +7,33 @@ export function AIAssistant({ isOpen, onClose }: { isOpen: boolean; onClose: () 
   const currentTheme = useCurrentTheme();
   const [prompt, setPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [progressStatus, setProgressStatus] = useState('');
   const [error, setError] = useState('');
   const [selectedModel, setSelectedModel] = useState('gemini-3-flash-preview');
   const { addPart, addBOM, addPartToBOM, parts, categories, setCategoryIcon } = useStore();
 
   const handleGenerate = async () => {
-    // ... existing handleGenerate logic ...
     if (!prompt.trim()) return;
     setIsLoading(true);
+    setProgressStatus('Initializing connection...');
     setError('');
 
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       
+      const existingCategoriesStr = categories.slice(0, 30).join(', ');
+      const existingPartsStr = parts.slice(-30).map(p => p.name).join(', ') + 
+        (parts.length > 30 ? `... (and ${parts.length - 30} more)` : '');
+
+      setProgressStatus('Waiting for AI response...');
       const response = await ai.models.generateContent({
         model: selectedModel,
         contents: `You are an expert in parts management and bill of materials (BOM). 
-Based on the user's request, generate a list of parts and optionally a BOM.
+Generate a list of parts (max 15 for speed) and optionally a BOM based on the user's request. Keep descriptions concise.
 User request: ${prompt}
 
-Existing categories: ${categories.join(', ')}
-Existing parts: ${parts.map(p => p.name).join(', ')}
+Existing categories: ${existingCategoriesStr || 'None'}
+Recent existing parts: ${existingPartsStr || 'None'}
 
 Please return a JSON object with the following structure:
 {
@@ -102,6 +108,7 @@ Please return a JSON object with the following structure:
         }
       });
 
+      setProgressStatus('Creating parts and categories...');
       const data = JSON.parse(response.text || '{}');
       
       // Process generated data
@@ -159,11 +166,15 @@ Please return a JSON object with the following structure:
         }
       }, 0);
 
-      setPrompt('');
-      onClose();
+      setProgressStatus('Done!');
+      setTimeout(() => {
+        setPrompt('');
+        setProgressStatus('');
+        onClose();
+      }, 500);
     } catch (err) {
       console.error(err);
-      setError('Failed to generate content. Please try again.');
+      setError(`Failed to generate: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setIsLoading(false);
     }
@@ -193,10 +204,10 @@ Please return a JSON object with the following structure:
             value={selectedModel}
             onChange={(e) => setSelectedModel(e.target.value)}
             className={`w-full p-3 rounded-xl border-2 ${currentTheme.border} ${currentTheme.inputBg} ${currentTheme.text} focus:outline-none focus:ring-2 focus:ring-black/10 font-bold`}
+            disabled={isLoading}
           >
             <option value="gemini-3-flash-preview">Gemini 3.0 Flash</option>
             <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro</option>
-            <option value="gemini-3.1-flash-lite-preview">Gemini 3.1 Flash Lite</option>
           </select>
         </div>
         
@@ -222,7 +233,26 @@ Please return a JSON object with the following structure:
           </div>
         </div>
         
-        <div className={`p-5 border-t-2 ${currentTheme.border} ${currentTheme.categoryBg} flex justify-end`}>
+        <div className={`p-5 border-t-2 ${currentTheme.border} ${currentTheme.categoryBg} flex flex-col gap-3`}>
+          {isLoading && progressStatus && (
+            <div className="w-full flex-col gap-2 flex">
+              <div className="flex justify-between items-center text-xs font-bold w-full">
+                <span className={`${currentTheme.muted}`}>{progressStatus}</span>
+              </div>
+              <div className="h-1.5 w-full bg-black/5 rounded-full overflow-hidden">
+                <div 
+                  className={`h-full ${currentTheme.primary} transition-all duration-300 ease-out`}
+                  style={{ 
+                    width: progressStatus.includes('Done') ? '100%' 
+                      : progressStatus.includes('Creating') ? '80%'
+                      : progressStatus.includes('Waiting') ? '40%'
+                      : '20%' 
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           <button
             onClick={handleGenerate}
             disabled={isLoading || !prompt.trim()}
@@ -231,7 +261,7 @@ Please return a JSON object with the following structure:
             {isLoading ? (
               <>
                 <Loader2 size={20} className="animate-spin" />
-                Generating...
+                Processing...
               </>
             ) : (
               <>
